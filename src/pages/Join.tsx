@@ -21,7 +21,15 @@ export default function Join() {
     if (isAuthenticated) clearReturnTo()
   }, [isAuthenticated])
 
-  if (isLoading) return null
+  if (isLoading) {
+    return (
+      <AuthCard title={t('invite.title')}>
+        <p role="status" className="text-sm text-ink-subtle">
+          {t('invite.loading')}
+        </p>
+      </AuthCard>
+    )
+  }
 
   return (
     <AuthCard title={t('invite.title')} subtitle={t('invite.body')}>

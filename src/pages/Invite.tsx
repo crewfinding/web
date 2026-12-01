@@ -1,5 +1,5 @@
 import { DeviceMobile } from '@phosphor-icons/react'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AuthCard from '../components/AuthCard'
 import { Button } from '../components/Button'
@@ -11,17 +11,18 @@ import { useAppSession } from '../lib/session'
 import { mobilePlatform } from '../lib/userAgent'
 
 // /invite/:token — the link in the invitation email. The same "Join a team"
-// screen as /join with the token pre-filled, so there is no code step:
-// signed in, it joins at once; signed out, it asks to sign in or sign up
-// with the invited email and comes back here. With the app installed, the
-// universal / app link opens the app instead of this page; on a phone where
-// it did not (opened from another app's browser), a button hands it over.
+// screen as /join with the token as the code, so there is no code step.
+// Signed out, it asks to sign in or sign up and comes back here. Signed in, it
+// names the account and waits for "Join": the link works for whichever account
+// opens it (the API's invitationAccountMatch), so it must never join the one
+// that merely happens to be signed in. With the app installed, the universal /
+// app link opens the app instead of this page; on a phone where it did not
+// (opened from another app's browser), a button hands it over.
 export default function Invite() {
   const { token = '' } = useParams()
   const { t } = useTranslation()
   const { user, isAuthenticated, isLoading } = useAppSession()
   const { join, busy, refusal, switchAccount } = useJoinTeam()
-  const attempted = useRef(false)
   const returnPath = `/invite/${encodeURIComponent(token)}`
   const platform = mobilePlatform()
 
@@ -29,15 +30,20 @@ export default function Invite() {
     document.title = `${t('common.appName')} — ${t('invite.title')}`
   }, [t])
 
-  // Signed in (now, or back from signing in): join once
+  // Back from signing in: the detour is done
   useEffect(() => {
-    if (isLoading || !isAuthenticated || !token || attempted.current) return
-    attempted.current = true
-    clearReturnTo()
-    void join({ token })
-  }, [isLoading, isAuthenticated, token, join])
+    if (!isLoading && isAuthenticated) clearReturnTo()
+  }, [isLoading, isAuthenticated])
 
-  if (isLoading) return null
+  if (isLoading) {
+    return (
+      <AuthCard title={t('invite.title')}>
+        <p role="status" className="text-sm text-ink-subtle">
+          {t('invite.loading')}
+        </p>
+      </AuthCard>
+    )
+  }
 
   const openInApp = platform && (
     <Button variant="secondary" fullWidth asChild className="mt-2">
@@ -61,9 +67,9 @@ export default function Invite() {
 
   return (
     <AuthCard title={t('invite.title')}>
-      {user && <p className="mb-4 text-sm text-ink-subtle">{user.email}</p>}
       {refusal ? (
         <>
+          {user && <p className="mb-4 text-sm text-ink-subtle">{user.email}</p>}
           <p role="alert" className="text-sm text-error">
             {refusal.message}
           </p>
@@ -83,11 +89,26 @@ export default function Invite() {
             </Button>
           </div>
         </>
-      ) : (
+      ) : busy ? (
         <p role="status" className="text-sm text-ink-subtle">
           {/* No invitation preview route: the team's name is known only once joined */}
           {t('invite.joiningGeneric')}
         </p>
+      ) : (
+        <>
+          <p className="mb-6 text-sm text-ink-subtle">{t('invite.signedIn.body', { email: user?.email ?? '' })}</p>
+          <div className="space-y-2">
+            <Button fullWidth onClick={() => void join({ token })}>
+              {t('invite.submit')}
+            </Button>
+            <Button variant="secondary" fullWidth onClick={() => void switchAccount(returnPath)}>
+              {t('invite.signedIn.otherAccount')}
+            </Button>
+            <Button variant="ghost" fullWidth asChild>
+              <Link to="/">{t('invite.signedIn.notNow')}</Link>
+            </Button>
+          </div>
+        </>
       )}
       {openInApp}
     </AuthCard>

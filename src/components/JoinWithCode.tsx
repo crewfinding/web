@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from './Button'
 import { OtpInput } from './OtpInput'
 import { useTranslation } from '../hooks/useTranslation'
 import { useJoinTeam } from '../lib/joinTeam'
+import { setReturnTo } from '../lib/returnTo'
 
 // The code step of "Join a team": 6 digits (paste fills every box), sent on
 // the 6th digit. Used by /join and the workspace menu's dialog.
@@ -54,6 +56,14 @@ export function JoinWithCode({ onCancel, returnPath = '/join' }: { onCancel?: ()
         <Button type="submit" fullWidth loading={busy} disabled={code.length !== 6}>
           {t('invite.submit')}
         </Button>
+        {refusal?.verifyEmail && (
+          <Button variant="secondary" fullWidth asChild>
+            {/* Verifying lands on home; the kept path brings them back to the code */}
+            <Link to="/verify" onClick={() => setReturnTo(returnPath)}>
+              {t('invite.verifyEmail')}
+            </Link>
+          </Button>
+        )}
         {refusal?.wrongAccount && (
           <Button type="button" variant="secondary" fullWidth onClick={() => void switchAccount(returnPath)}>
             {t('invite.switchAccount')}

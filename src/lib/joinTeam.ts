@@ -37,7 +37,7 @@ export function useJoinTeam(onDone?: () => void) {
         await refresh({ force: true })
         setJoined({ id, already: before.has(id) })
       } catch (err) {
-        setRefusal(describeInvitationError(t, err))
+        setRefusal(describeInvitationError(t, err, 'token' in input ? 'link' : 'code'))
         setBusy(false)
       } finally {
         inFlight.current = false

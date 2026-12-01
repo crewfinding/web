@@ -10,15 +10,21 @@ export interface InvitationRefusal {
   wrongAccount: boolean
   /** Worth trying again as is: connectivity, rate limit, an unexpected failure. */
   retryable: boolean
+  /** The code needs a verified address first: offer the way to /verify. */
+  verifyEmail: boolean
 }
+
+/** What was presented: the email's link (a token) or the typed 6-digit code. */
+export type InvitationVia = 'link' | 'code'
 
 type T = (key: TranslationKey, params?: MessageParams) => string
 
-export function describeInvitationError(t: T, err: unknown): InvitationRefusal {
+export function describeInvitationError(t: T, err: unknown, via: InvitationVia): InvitationRefusal {
   const plain = (key: TranslationKey, params?: MessageParams, retryable = false) => ({
     message: t(key, params),
     wrongAccount: false,
     retryable,
+    verifyEmail: false,
   })
   // status 0 = no HTTP response (offline, CORS, a client-side throw)
   if (!(err instanceof FonderieApiError) || err.status === 0) return plain('invite.errors.network', undefined, true)
@@ -32,6 +38,7 @@ export function describeInvitationError(t: T, err: unknown): InvitationRefusal {
         }),
         wrongAccount: true,
         retryable: false,
+        verifyEmail: false,
       }
     }
     case 'INVITATION_EXPIRED':
@@ -44,10 +51,22 @@ export function describeInvitationError(t: T, err: unknown): InvitationRefusal {
     case 'INVITATION_ROLE_UNAVAILABLE':
       return plain('invite.errors.roleGone')
     case 'INVITATION_NOT_FOUND':
-      return plain('invite.errors.notFound')
+      // A link has no digits to check: it was replaced by a newer invitation
+      // (invited again, or re-sent) or never existed.
+      return plain(via === 'link' ? 'invite.errors.linkNotFound' : 'invite.errors.notFound')
+    case 'WORKSPACE_ARCHIVED':
+      return plain('invite.errors.archived')
+    case 'EMAIL_NOT_VERIFIED':
+      // The code only works for a verified address (the link needs no such proof)
+      return { ...plain('invite.errors.verifyFirst'), verifyEmail: true }
     case 'RATE_LIMITED':
       return plain('invite.errors.rateLimited', undefined, true)
   }
   if (err.status === 429) return plain('invite.errors.rateLimited', undefined, true)
+  // Any other answer the server DECIDED: sending the same thing again cannot
+  // work. (401 / 408 are the session and the wire, not the invitation.)
+  if (err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 408) {
+    return plain('invite.errors.refused')
+  }
   return plain('invite.errors.network', undefined, true)
 }
