@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.crewfinding.app",
+      "sha256_cert_fingerprints": [
+        "26:1C:EA:AC:32:28:CD:33:41:C2:47:66:EF:0C:8B:9B:22:5F:82:36:94:3A:81:CD:6E:71:B6:72:3F:F6:D3:BE"
+      ]
+    }
+  }
+]
